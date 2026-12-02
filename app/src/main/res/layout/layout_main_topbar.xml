@@ -166,6 +166,23 @@
                     android:onClick="@{top_bar_click_listener}"
                     app:layout_constraintBottom_toBottomOf="parent"
                     app:layout_constraintStart_toEndOf="@id/fps_toggle_button"
+                    app:layout_constraintEnd_toStartOf="@id/cover_preview_toggle_button"
+                    app:layout_constraintTop_toTopOf="parent"
+                    tools:visibility="visible"
+                    />
+
+            <ImageButton
+                    android:id="@+id/cover_preview_toggle_button"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    app:layout_constraintDimensionRatio="1:1"
+                    android:background="@drawable/ic_cover_screen_preview"
+                    android:backgroundTint="@color/cam_on_surface_variant"
+                    android:contentDescription="@string/cover_preview_desc"
+                    android:foreground="?attr/selectableItemBackgroundBorderless"
+                    android:onClick="@{top_bar_click_listener}"
+                    app:layout_constraintBottom_toBottomOf="parent"
+                    app:layout_constraintStart_toEndOf="@id/grid_toggle_button"
                     app:layout_constraintEnd_toStartOf="@id/flash_button"
                     app:layout_constraintTop_toTopOf="parent"
                     tools:visibility="visible"
@@ -183,7 +200,7 @@
                     android:textOn=""
                     android:onClick="@{top_bar_click_listener}"
                     app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintStart_toEndOf="@id/grid_toggle_button"
+                    app:layout_constraintStart_toEndOf="@id/cover_preview_toggle_button"
                     app:layout_constraintEnd_toStartOf="@id/settings_button"
                     app:layout_constraintTop_toTopOf="parent"
                     android:visibility='@{flash_visible ? View.VISIBLE:View.GONE, default=visible}'

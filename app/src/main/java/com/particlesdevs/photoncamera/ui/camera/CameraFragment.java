@@ -42,6 +42,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
 
+import com.particlesdevs.photoncamera.ui.camera.foldable.CoverScreenPreviewManager;
 import com.particlesdevs.photoncamera.ui.camera.views.viewfinder.HorizonIndicatorView;
 import com.particlesdevs.photoncamera.ui.camera.views.viewfinder.ViewfinderHudView;
 import com.particlesdevs.photoncamera.util.Log;
@@ -196,6 +197,7 @@ public class CameraFragment extends Fragment {
     public float displayAspectRatio;
     private HorizonIndicatorView mHorizonIndicatorView;
     private ViewfinderHudView mViewfinderHudView;
+    private CoverScreenPreviewManager coverScreenPreviewManager;
     /**
      * True while running over the keyguard. Gallery shows no pre-lock content and
      * settings entry points are disabled until {@link #onSecureSessionChanged(boolean)}
@@ -444,6 +446,26 @@ public class CameraFragment extends Fragment {
         view.getViewTreeObserver().addOnPreDrawListener(lensOffsetCorrection);
         initSettingsBar();
         applySecureSessionUI();
+        if (textureView != null) {
+            coverScreenPreviewManager = new CoverScreenPreviewManager(this, textureView, active -> {
+                if (mCameraUIView != null) {
+                    mCameraUIView.setCoverPreviewActive(active);
+                }
+                return kotlin.Unit.INSTANCE;
+            });
+        }
+    }
+
+    public void toggleCoverPreview() {
+        if (coverScreenPreviewManager != null) {
+            coverScreenPreviewManager.toggleCoverPreview();
+        }
+    }
+
+    public void showCoverPreviewOptions() {
+        if (coverScreenPreviewManager != null) {
+            coverScreenPreviewManager.showOptionsAndDiagnosticsDialog();
+        }
     }
 
     private void initSettingsBar() {
@@ -545,6 +567,9 @@ public class CameraFragment extends Fragment {
         PhotonCamera.getGravity().unregister();
         PhotonCamera.getGyro().unregister();
         PhotonCamera.getSettings().saveID();
+        if (coverScreenPreviewManager != null) {
+            coverScreenPreviewManager.onPause();
+        }
         textureView.onPause();
         surfaceView.clear();
         if (mViewfinderHudView != null) mViewfinderHudView.clear();
@@ -973,6 +998,10 @@ public class CameraFragment extends Fragment {
 
     @Override
     public void onDestroyView() {
+        if (coverScreenPreviewManager != null) {
+            coverScreenPreviewManager.release();
+            coverScreenPreviewManager = null;
+        }
         if (textureView != null) {
             textureView.removeCallbacks(panelBlurTracker);
             textureView.setPanelBlur(null);
@@ -1518,7 +1547,11 @@ public class CameraFragment extends Fragment {
     }
 
     public String cycler(String savedCameraID) {
-        if (Objects.requireNonNull(mCameraLensDataMap.get(savedCameraID)).getFacing() == CameraCharacteristics.LENS_FACING_BACK) {
+        CameraLensData current = mCameraLensDataMap != null ? mCameraLensDataMap.get(savedCameraID) : null;
+        if (current == null) {
+            return sActiveBackCamId;
+        }
+        if (current.getFacing() == CameraCharacteristics.LENS_FACING_BACK) {
             sActiveBackCamId = savedCameraID;
             return sActiveFrontCamId;
         } else {
@@ -1853,6 +1886,9 @@ public class CameraFragment extends Fragment {
 
         @Override
         public void onCaptureStillPictureStarted(Object o) {
+            if (coverScreenPreviewManager != null) {
+                coverScreenPreviewManager.triggerCaptureFlash();
+            }
             if (PhotonCamera.getSettings().selectedMode != CameraMode.RAWVIDEO) {
                 mCameraUIView.setCaptureProgressBarOpacity(1.0f);
                 mCameraUIView.lockUIForBurst(true);

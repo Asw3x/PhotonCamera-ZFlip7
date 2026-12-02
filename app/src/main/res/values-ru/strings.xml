@@ -147,4 +147,27 @@
     <string name="color_method">Цветовой метод</string>
     <string name="focus_peaking">Пик фокуса</string>
     <string name="focus_peaking_auto">Авто</string>
+
+    <!-- Foldable cover screen preview -->
+    <string name="cover_preview_desc">Превью на внешнем экране (долгое нажатие — параметры)</string>
+    <string name="cover_preview_unavailable_toast">Внешний экран недоступен в текущем состоянии устройства</string>
+    <string name="cover_preview_dialog_title">Внешний экран (Cover Preview)</string>
+    <string name="cover_preview_status_summary">Dual: %1$s • Rear: %2$s • Ext: %3$s</string>
+    <string name="cover_preview_none">Нет</string>
+    <string name="cover_preview_action_dual">Включить Dual Screen превью</string>
+    <string name="cover_preview_action_transfer">Перенести камеру на внешний экран</string>
+    <string name="cover_preview_action_fallback">Вывести на дисплей: %1$s</string>
+    <string name="cover_preview_action_stop">Выключить внешний экран</string>
+    <string name="cover_preview_mirror_on">Отражение (зеркало): ВКЛ</string>
+    <string name="cover_preview_mirror_off">Отражение (зеркало): ВЫКЛ</string>
+    <string name="cover_preview_scale_fill">Масштаб: Заполнить (Crop)</string>
+    <string name="cover_preview_scale_fit">Масштаб: Вписать (Fit)</string>
+    <string name="cover_preview_action_diagnostics">Диагностика складного экрана</string>
+    <string name="cover_preview_diagnostics_title">Диагностика дисплеев и Camera2</string>
+    <string name="cover_preview_copy_diagnostics">Копировать отчёт</string>
+    <string name="cover_preview_diagnostics_copied">Отчёт скопирован в буфер обмена</string>
+    <string name="cover_preview_error_ended">Сессия внешнего экрана завершена</string>
+    <string name="cover_preview_error_start_dual">Не удалось запустить Dual Preview</string>
+    <string name="cover_preview_error_start_transfer">Не удалось перенести камеру на внешний экран</string>
+    <string name="cover_preview_error_presentation">Не удалось вывести изображение на внешний дисплей</string>
 </resources>

@@ -17,6 +17,7 @@ import com.particlesdevs.photoncamera.ui.camera.data.CameraLensData;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.ALL_CAM
 import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.ALL_CAMERA_LENS_KEY;
 import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.CAMERAS_PREFERENCE_FILE_NAME;
 import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.CAMERA_COUNT_KEY;
+import static com.particlesdevs.photoncamera.settings.PreferenceKeys.Key.CAMERA_ID;
 
 /**
  * Responsible for Scanning all Camera IDs on a Device and Storing them in SharedPreferences as a {@link Set<String>}
@@ -113,32 +115,90 @@ public final class CameraManager2 {
     }
 
     private void loadFromSave(CameraManager cameraManager,String ids[]){
-        mAllCameraIDsSet = mSettingsManager.getStringSet(_CAMERAS, ALL_CAMERA_IDS_KEY, null);
+        Set<String> savedIds = mSettingsManager.getStringSet(_CAMERAS, ALL_CAMERA_IDS_KEY, null);
+        mAllCameraIDsSet = savedIds != null ? new LinkedHashSet<>(savedIds) : new LinkedHashSet<>();
         //Retrieve the saved Set of CameraLensData JSON strings from SharedPreferences
-        mCameraLensDataJSONSet = mSettingsManager.getStringSet(_CAMERAS, ALL_CAMERA_LENS_KEY, null);
+        Set<String> savedLensJson = mSettingsManager.getStringSet(_CAMERAS, ALL_CAMERA_LENS_KEY, null);
+        mCameraLensDataJSONSet = savedLensJson != null ? new LinkedHashSet<>(savedLensJson) : new LinkedHashSet<>();
+        Set<String> logical0PhysicalIds = getLogicalZeroPhysicalIds(cameraManager);
+        boolean migrated = false;
+        Set<String> rebuiltIds = new LinkedHashSet<>();
+        String activeId = mSettingsManager.getString(_CAMERAS, CAMERA_ID, null);
+        String repairedActiveId = activeId;
+
         //Deserialize JSON and store CameraLensData objects into mCameraLensDataMap
-        mCameraLensDataJSONSet.forEach(jsonString -> {
+        for (String jsonString : mCameraLensDataJSONSet) {
             CameraLensData cameraLensData = GSON.fromJson(jsonString, CameraLensData.class);
+            if (cameraLensData == null) continue;
+            String originalId = cameraLensData.getCameraId();
+            String sanitizedId = sanitizeSavedCameraId(originalId, cameraLensData.getFacing(), logical0PhysicalIds);
+            if (!sanitizedId.equals(originalId)) {
+                migrated = true;
+                CameraLensData copied = new CameraLensData(sanitizedId);
+                copied.setFacing(cameraLensData.getFacing());
+                copied.setCameraFocalLength(cameraLensData.getCameraFocalLength());
+                copied.setCameraAperture(cameraLensData.getCameraAperture());
+                copied.setCamera35mmFocalLength(cameraLensData.getCamera35mmFocalLength());
+                copied.setZoomFactor(cameraLensData.getZoomFactor());
+                copied.setFlashSupported(cameraLensData.getFlashSupported());
+                cameraLensData = copied;
+                if (originalId.equals(repairedActiveId)) {
+                    repairedActiveId = sanitizedId;
+                }
+            }
             mCameraLensDataMap.put(cameraLensData.getCameraId(), cameraLensData);
-        });
+            rebuiltIds.add(cameraLensData.getCameraId());
+        }
+        if (migrated) {
+            mAllCameraIDsSet = rebuiltIds;
+            mCameraLensDataJSONSet.clear();
+            if (repairedActiveId != null && !repairedActiveId.equals(activeId)) {
+                mSettingsManager.set(_CAMERAS, CAMERA_ID, repairedActiveId);
+            }
+            save();
+        }
         if(ids != null && mCameraLensDataJSONSet.size() < ids.length){
             initExt(cameraManager,ids);
             save();
         }
     }
 
+    private Set<String> getLogicalZeroPhysicalIds(CameraManager cameraManager) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P || cameraManager == null) {
+            return Collections.emptySet();
+        }
+        try {
+            CameraCharacteristics chars0 = cameraManager.getCameraCharacteristics("0");
+            Set<String> phys = chars0.getPhysicalCameraIds();
+            return phys != null ? phys : Collections.emptySet();
+        } catch (Exception ignored) {
+            return Collections.emptySet();
+        }
+    }
+
+    static String formatCameraId(int num, boolean isSamsung, Integer lensFacing, Set<String> logicalZeroPhysicalIds) {
+        return CameraIdFormatUtil.formatCameraId(num, isSamsung, lensFacing, logicalZeroPhysicalIds);
+    }
+
+    static String sanitizeSavedCameraId(String savedId, Integer lensFacing, Set<String> logicalZeroPhysicalIds) {
+        return CameraIdFormatUtil.sanitizeSavedCameraId(savedId, lensFacing, logicalZeroPhysicalIds);
+    }
+
     private void scanAllCameras(CameraManager cameraManager) {
         boolean isSamsung = Build.BRAND.equalsIgnoreCase("samsung") || Build.BRAND.equalsIgnoreCase("google");
+        Set<String> logicalZeroPhysicalIds = getLogicalZeroPhysicalIds(cameraManager);
             CameraLensData mainLensData = null;
             try {
                 mainLensData = createNewCameraLensData("0", cameraManager.getCameraCharacteristics("0"));
                 for (int num = 0; num < 121; num++) {
                     try {
-                        String formatID = String.valueOf(num);
-                        if(isSamsung){
-                            formatID = "0-" + formatID;
-                        }
                         CameraCharacteristics cameraCharacteristics = cameraManager.getCameraCharacteristics(String.valueOf(num));
+                        String formatID = formatCameraId(
+                                num,
+                                isSamsung,
+                                cameraCharacteristics.get(CameraCharacteristics.LENS_FACING),
+                                logicalZeroPhysicalIds
+                        );
                         log("BitAnalyser:" + num + ":" + intToReverseBinary(num));
                         CameraLensData cameraLensData = createNewCameraLensData(formatID, cameraCharacteristics);
                         if (mainLensData.getCameraFocalLength() == cameraLensData.getCameraFocalLength()) {
@@ -165,11 +225,13 @@ public final class CameraManager2 {
             }
             for (int num = 0; num < 121; num++) {
                 try {
-                    String formatID = String.valueOf(num);
-                    if(isSamsung){
-                        formatID = "0-" + formatID;
-                    }
                     CameraCharacteristics cameraCharacteristics = cameraManager.getCameraCharacteristics(String.valueOf(num));
+                    String formatID = formatCameraId(
+                            num,
+                            isSamsung,
+                            cameraCharacteristics.get(CameraCharacteristics.LENS_FACING),
+                            logicalZeroPhysicalIds
+                    );
                     log("BitAnalyser:" + num + ":" + intToReverseBinary(num));
                     CameraLensData cameraLensData = createNewCameraLensData(formatID, cameraCharacteristics);
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
@@ -190,11 +252,13 @@ public final class CameraManager2 {
             if(mAllCameraIDsSet.size() == 0) {
                 for(int i = 0; i<2;i++){
                     try {
-                        String formatID = String.valueOf(i);
-                        if(isSamsung){
-                            formatID = "0-" + formatID;
-                        }
                         CameraCharacteristics cameraCharacteristics = cameraManager.getCameraCharacteristics(String.valueOf(i));
+                        String formatID = formatCameraId(
+                                i,
+                                isSamsung,
+                                cameraCharacteristics.get(CameraCharacteristics.LENS_FACING),
+                                logicalZeroPhysicalIds
+                        );
                         CameraLensData cameraLensData = createNewCameraLensData(formatID, cameraCharacteristics);
                         mAllCameraIDsSet.add(formatID);
                         mCameraLensDataMap.put(formatID, cameraLensData);

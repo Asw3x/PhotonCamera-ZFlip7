@@ -160,7 +160,8 @@
 
         <activity
             android:name="com.particlesdevs.photoncamera.ui.camera.CameraActivity"
-            android:configChanges="orientation|keyboardHidden|screenSize"
+            android:configChanges="orientation|keyboardHidden|screenSize|smallestScreenSize|screenLayout|density"
+            android:resizeableActivity="true"
             android:showWhenLocked="true"
             android:turnScreenOn="true" />
         <!-- <activity android:name="com.particlesdevs.photoncamera.gallery.ui.GalleryActivity" /> -->

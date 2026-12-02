@@ -1,5 +1,6 @@
 package com.particlesdevs.photoncamera.ui.camera;
 
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.widget.TextView;
 
@@ -10,6 +11,7 @@ import android.widget.ImageButton;
 import android.widget.ProgressBar;
 
 import androidx.constraintlayout.widget.ConstraintLayout;
+import androidx.core.content.ContextCompat;
 
 import com.particlesdevs.photoncamera.R;
 import com.particlesdevs.photoncamera.api.CameraMode;
@@ -101,8 +103,13 @@ public class CameraUIViewImpl implements CameraUIView {
             PreferenceKeys.setQuadBayer(false);
         }
         this.topbar.setTopBarClickListener(v -> this.uiEventsListener.onClick(v));
+        this.topbar.coverPreviewToggleButton.setOnLongClickListener(v -> {
+            cameraFragment.showCoverPreviewOptions();
+            return true;
+        });
         this.bottombuttons.setBottomBarClickListener(v -> this.uiEventsListener.onClick(v));
         this.topbar.setQuadVisible(enableQuadRes);
+        setCoverPreviewActive(false);
     }
 
     private void initModeSwitcher() {
@@ -345,6 +352,20 @@ public class CameraUIViewImpl implements CameraUIView {
     @Override
     public void setCameraUIEventsListener(CameraUIEventsListener cameraUIEventsListener) {
         this.uiEventsListener = cameraUIEventsListener;
+    }
+
+    @Override
+    public void setCoverPreviewActive(boolean active) {
+        if (this.topbar != null) {
+            this.topbar.coverPreviewToggleButton.post(() -> {
+                this.topbar.coverPreviewToggleButton.setSelected(active);
+                int tintColor = ContextCompat.getColor(
+                        this.topbar.coverPreviewToggleButton.getContext(),
+                        active ? R.color.cam_primary : R.color.cam_on_surface_variant);
+                this.topbar.coverPreviewToggleButton.setBackgroundTintList(
+                        ColorStateList.valueOf(tintColor));
+            });
+        }
     }
 
     @Override

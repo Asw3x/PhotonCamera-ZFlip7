@@ -275,4 +275,27 @@
     <string name="secure_camera_unlock_gallery_message">Unlock your device to view the gallery</string>
     <string name="secure_camera_gallery_locked">Unlock your device to view the gallery</string>
     <string name="secure_camera_settings_locked">Unlock your device to access settings</string>
+
+    <!-- Foldable cover screen preview -->
+    <string name="cover_preview_desc">Cover screen preview (long press for options)</string>
+    <string name="cover_preview_unavailable_toast">Cover screen preview unavailable on this display state</string>
+    <string name="cover_preview_dialog_title">Cover Screen Preview</string>
+    <string name="cover_preview_status_summary">Dual: %1$s • Rear: %2$s • Ext: %3$s</string>
+    <string name="cover_preview_none">None</string>
+    <string name="cover_preview_action_dual">Start Dual Screen Preview</string>
+    <string name="cover_preview_action_transfer">Transfer Camera to Cover Screen</string>
+    <string name="cover_preview_action_fallback">Mirror to Display: %1$s</string>
+    <string name="cover_preview_action_stop">Stop Cover Screen Preview</string>
+    <string name="cover_preview_mirror_on">Cover Mirror: ON</string>
+    <string name="cover_preview_mirror_off">Cover Mirror: OFF</string>
+    <string name="cover_preview_scale_fill">Cover Scale: Fill (Crop)</string>
+    <string name="cover_preview_scale_fit">Cover Scale: Fit (Letterbox)</string>
+    <string name="cover_preview_action_diagnostics">Foldable Diagnostics</string>
+    <string name="cover_preview_diagnostics_title">Foldable &amp; Camera Diagnostics</string>
+    <string name="cover_preview_copy_diagnostics">Copy Diagnostics</string>
+    <string name="cover_preview_diagnostics_copied">Diagnostics copied to clipboard</string>
+    <string name="cover_preview_error_ended">Dual preview ended</string>
+    <string name="cover_preview_error_start_dual">Failed to start dual preview</string>
+    <string name="cover_preview_error_start_transfer">Rear display transfer failed</string>
+    <string name="cover_preview_error_presentation">Presentation failed</string>
 </resources>

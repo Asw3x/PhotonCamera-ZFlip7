@@ -146,6 +146,10 @@ final class CameraUIController implements CameraUIEventsListener,
                 ((TimerButton) view).setTimerIconState(PreferenceKeys.getCountdownTimerIndex());
                 cameraFragment.updateSettingsBar();
                 break;
+
+            case R.id.cover_preview_toggle_button:
+                cameraFragment.toggleCoverPreview();
+                break;
         }
     }
 

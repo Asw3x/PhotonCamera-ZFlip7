@@ -70,6 +70,8 @@ public interface CameraUIView {
 
     void setVideoRecordingInfoVisible(boolean visible);
 
+    void setCoverPreviewActive(boolean active);
+
     void destroy();
 
 

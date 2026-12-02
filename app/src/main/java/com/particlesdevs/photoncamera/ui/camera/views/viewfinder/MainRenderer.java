@@ -4,25 +4,34 @@ import android.graphics.Color;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.SurfaceTexture;
+import android.opengl.EGL14;
+import android.opengl.EGLContext;
+import android.opengl.EGLDisplay;
+import android.opengl.EGLSurface;
 import android.opengl.GLES11Ext;
 import android.opengl.GLES20;
 import android.opengl.GLES30;
 import android.opengl.GLSurfaceView;
+import android.view.Surface;
 import com.particlesdevs.photoncamera.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.particlesdevs.photoncamera.R;
 import com.particlesdevs.photoncamera.app.PhotonCamera;
 import com.particlesdevs.photoncamera.capture.CaptureController;
 import com.particlesdevs.photoncamera.circularbarlib.api.ManualModeConsole;
+import com.particlesdevs.photoncamera.ui.camera.foldable.CoverPreviewMath;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.util.List;
 import java.util.Arrays;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -345,6 +354,8 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
         if (blurReady && hasPanels) {
             compositePanels(blur, sharpLeft, sharpBottom, sharpWidth, sharpHeight);
         }
+
+        drawSecondarySurfaceIfNeeded(sharpWidth, sharpHeight);
     }
 
     /**
@@ -522,6 +533,12 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
     public void onSurfaceCreated(GL10 gl, EGLConfig config) {
         // The EGL context is fresh: drop any GL resources from the previous one.
         releaseBlurTargets();
+        releaseSecondaryEglSurfaceOnGlThread();
+        synchronized (mSecondarySurfaceLock) {
+            if (mSecondarySurface != null) {
+                mSecondarySurfaceDirty = true;
+            }
+        }
 
         initTex();
         mSTexture = new SurfaceTexture(hTex[0]);
@@ -879,5 +896,191 @@ public class MainRenderer implements GLSurfaceView.Renderer, SurfaceTexture.OnFr
             mLastImageRect.set(inputRect);
         }
 
+    }
+
+    // Secondary cover screen EGL mirroring
+    private final Object mSecondarySurfaceLock = new Object();
+    @Nullable
+    private Surface mSecondarySurface;
+    private int mSecondaryWidth;
+    private int mSecondaryHeight;
+    private boolean mSecondarySurfaceDirty;
+    private volatile boolean mSecondaryMirror = true;
+    private volatile boolean mSecondaryCenterCrop = true;
+    private EGLSurface mSecondaryEglSurface = EGL14.EGL_NO_SURFACE;
+    private EGLDisplay mSecondaryEglDisplay = EGL14.EGL_NO_DISPLAY;
+
+    public void setSecondaryPreviewSurface(@Nullable Surface surface, int width, int height) {
+        synchronized (mSecondarySurfaceLock) {
+            if (mSecondarySurface != surface || mSecondaryWidth != width || mSecondaryHeight != height) {
+                mSecondarySurface = surface;
+                mSecondaryWidth = Math.max(0, width);
+                mSecondaryHeight = Math.max(0, height);
+                mSecondarySurfaceDirty = true;
+            }
+        }
+        mView.requestRender();
+    }
+
+    public void clearSecondaryPreviewSurfaceSync() {
+        synchronized (mSecondarySurfaceLock) {
+            mSecondarySurface = null;
+            mSecondaryWidth = 0;
+            mSecondaryHeight = 0;
+            mSecondarySurfaceDirty = true;
+        }
+        if (mView == null) {
+            return;
+        }
+        final CountDownLatch latch = new CountDownLatch(1);
+        mView.queueEvent(() -> {
+            releaseSecondaryEglSurfaceOnGlThread();
+            latch.countDown();
+        });
+        try {
+            latch.await(250, TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    public void setSecondaryMirror(boolean mirrorEnabled) {
+        mSecondaryMirror = mirrorEnabled;
+        if (mView != null) {
+            mView.requestRender();
+        }
+    }
+
+    public void setSecondaryCenterCrop(boolean centerCrop) {
+        mSecondaryCenterCrop = centerCrop;
+        if (mView != null) {
+            mView.requestRender();
+        }
+    }
+
+    void releaseSecondaryEglSurfaceOnGlThread() {
+        if (mSecondaryEglSurface != EGL14.EGL_NO_SURFACE) {
+            EGLDisplay display = mSecondaryEglDisplay != EGL14.EGL_NO_DISPLAY
+                    ? mSecondaryEglDisplay
+                    : EGL14.eglGetCurrentDisplay();
+            if (display != null && display != EGL14.EGL_NO_DISPLAY) {
+                EGL14.eglDestroySurface(display, mSecondaryEglSurface);
+            }
+            mSecondaryEglSurface = EGL14.EGL_NO_SURFACE;
+            mSecondaryEglDisplay = EGL14.EGL_NO_DISPLAY;
+        }
+    }
+
+    private void drawSecondarySurfaceIfNeeded(int sharpWidth, int sharpHeight) {
+        if (mSharpProgram == 0 || hTex == null || hTex[0] == 0) {
+            return;
+        }
+        final Surface targetSurface;
+        final int dstW;
+        final int dstH;
+        final boolean surfaceDirty;
+        synchronized (mSecondarySurfaceLock) {
+            targetSurface = mSecondarySurface;
+            dstW = mSecondaryWidth;
+            dstH = mSecondaryHeight;
+            surfaceDirty = mSecondarySurfaceDirty;
+            if (surfaceDirty) {
+                mSecondarySurfaceDirty = false;
+            }
+        }
+
+        if (targetSurface == null || !targetSurface.isValid() || dstW <= 0 || dstH <= 0) {
+            releaseSecondaryEglSurfaceOnGlThread();
+            return;
+        }
+
+        if (surfaceDirty) {
+            releaseSecondaryEglSurfaceOnGlThread();
+        }
+
+        EGLDisplay display = EGL14.eglGetCurrentDisplay();
+        EGLContext context = EGL14.eglGetCurrentContext();
+        EGLSurface mainDraw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW);
+        EGLSurface mainRead = EGL14.eglGetCurrentSurface(EGL14.EGL_READ);
+        if (display == EGL14.EGL_NO_DISPLAY
+                || context == EGL14.EGL_NO_CONTEXT
+                || mainDraw == EGL14.EGL_NO_SURFACE) {
+            return;
+        }
+
+        if (mSecondaryEglSurface == EGL14.EGL_NO_SURFACE) {
+            int[] configId = new int[1];
+            if (!EGL14.eglQueryContext(display, context, EGL14.EGL_CONFIG_ID, configId, 0)) {
+                return;
+            }
+            int[] attribList = new int[] {
+                    EGL14.EGL_CONFIG_ID, configId[0],
+                    EGL14.EGL_NONE
+            };
+            android.opengl.EGLConfig[] configs = new android.opengl.EGLConfig[1];
+            int[] numConfigs = new int[1];
+            if (!EGL14.eglChooseConfig(display, attribList, 0, configs, 0, 1, numConfigs, 0)
+                    || numConfigs[0] <= 0
+                    || configs[0] == null) {
+                return;
+            }
+            int[] surfaceAttribs = new int[] { EGL14.EGL_NONE };
+            mSecondaryEglSurface = EGL14.eglCreateWindowSurface(
+                    display, configs[0], targetSurface, surfaceAttribs, 0);
+            if (mSecondaryEglSurface == null || mSecondaryEglSurface == EGL14.EGL_NO_SURFACE) {
+                mSecondaryEglSurface = EGL14.EGL_NO_SURFACE;
+                return;
+            }
+            mSecondaryEglDisplay = display;
+        }
+
+        boolean restored = false;
+        try {
+            if (!EGL14.eglMakeCurrent(display, mSecondaryEglSurface, mSecondaryEglSurface, context)) {
+                releaseSecondaryEglSurfaceOnGlThread();
+                return;
+            }
+            GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, 0);
+            GLES30.glViewport(0, 0, dstW, dstH);
+            GLES20.glClearColor(0f, 0f, 0f, 1f);
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
+
+            CoverPreviewMath.ViewportRect vp = CoverPreviewMath.computeViewport(
+                    sharpWidth, sharpHeight, dstW, dstH, mSecondaryCenterCrop);
+            GLES30.glViewport(vp.getX(), vp.getY(), vp.getWidth(), vp.getHeight());
+            GLES20.glDisable(GLES20.GL_BLEND);
+            GLES20.glUseProgram(mSharpProgram);
+            GLES20.glUniformMatrix4fv(uTexRotateMatrix, 1, false, mTexRotateMatrix, 0);
+            GLES20.glUniform1i(enablePeak, 0);
+            boolean effectiveMirror = CoverPreviewMath.computeEffectiveMirror(
+                    mSecondaryMirror, mMirrorPreview);
+            GLES20.glUniform1i(mirror, effectiveMirror ? 1 : 0);
+            GLES20.glUniform2f(resolution, vp.getWidth(), vp.getHeight());
+            GLES20.glUniform1f(uCornerRadius, 0f);
+            GLES20.glUniform2f(uSharpOrigin, vp.getX(), vp.getY());
+            bindQuadAttributes(mSharpProgram);
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            GLES20.glBindTexture(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, hTex[0]);
+            GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+
+            if (!EGL14.eglSwapBuffers(display, mSecondaryEglSurface)) {
+                int err = EGL14.eglGetError();
+                if (err == EGL14.EGL_BAD_SURFACE || err == EGL14.EGL_BAD_NATIVE_WINDOW) {
+                    EGL14.eglMakeCurrent(display, mainDraw, mainRead, context);
+                    restored = true;
+                    releaseSecondaryEglSurfaceOnGlThread();
+                }
+            }
+        } catch (Exception e) {
+            Log.w("MainRenderer", "Secondary preview draw failed", e);
+            EGL14.eglMakeCurrent(display, mainDraw, mainRead, context);
+            restored = true;
+            releaseSecondaryEglSurfaceOnGlThread();
+        } finally {
+            if (!restored) {
+                EGL14.eglMakeCurrent(display, mainDraw, mainRead, context);
+            }
+            GLES30.glViewport(0, 0, mViewW, mViewH);
+        }
     }
 }

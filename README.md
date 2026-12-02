@@ -1,6 +1,25 @@
-# PhotonCamera
+# PhotonCamera для Galaxy Z Flip 7
 
-Android Camera that uses Enhanced Image Processing
+Форк [eszdman/PhotonCamera](https://github.com/eszdman/PhotonCamera) на базе ветки `dev`, доработанный под Samsung Galaxy Z Flip 7 и Exynos.
+
+## Что изменено
+* Вывод превью на внешний экран через `WindowAreaController` и `OPERATION_PRESENT_ON_AREA`. Кадр зеркалится прямо из OpenGL-текстуры видоискателя во второй `EGLSurface`, без лишних потоков Camera2 и перезапуска сессии.
+* Фолбэки на перенос экрана и `DisplayManager` `Presentation`, плюс экран диагностики дисплеев и Camera2.
+* Кнопка в верхней панели: обычное нажатие включает или выключает внешний экран, долгое открывает меню с зеркалом, масштабом Fill/Fit и диагностикой. Настройки сохраняются.
+* Починено переключение на фронтальную камеру на Samsung. В оригинале префикс `0-` вешался на все модули подряд, включая фронталку `1`, из-за чего Camera2 HAL отклонял открытие `0-1`. Теперь `0-` ставится только реальным физическим подсенсорам камеры `0`, старый кэш мигрирует сам.
+* Обновлена ссылка на `tiny_dng_writer.h` в `CMakeLists.txt` после переезда файла в `attic/v1/` в репозитории `tinydng`.
+* Русская локализация новых пунктов меню.
+
+## Установка
+Готовый APK лежит в [Releases](https://github.com/Asw3x/PhotonCamera-ZFlip7/releases).
+
+## Сборка
+Нужны JDK 21, Android SDK 36, NDK 27 и CMake 3.22.1:
+```bash
+JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew :app:testDebugUnitTest :app:assembleRelease
+```
+
+---
 
 [![GPLv3 license](https://img.shields.io/badge/License-GPLv3-blue.svg)](./LICENSE)
 ## Links

@@ -16,7 +16,7 @@ string(REGEX MATCH "VERSION_NAME=([0-9,.]*)" _ ${ver})
 set(VERSION_NAME ${CMAKE_MATCH_1})
 
 file(DOWNLOAD
-        https://raw.githubusercontent.com/ParticlesDevs/tinydng/refs/heads/master/tiny_dng_writer.h
+        https://raw.githubusercontent.com/ParticlesDevs/tinydng/refs/heads/master/attic/v1/tiny_dng_writer.h
         ${CMAKE_CURRENT_SOURCE_DIR}/deps/tiny_dng_writer.h)
 
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/deps/technicallyflac.h)

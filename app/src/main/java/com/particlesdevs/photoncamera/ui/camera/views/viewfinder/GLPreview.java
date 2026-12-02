@@ -11,8 +11,10 @@ import android.opengl.GLSurfaceView;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.AttributeSet;
+import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.TextureView;
+import androidx.annotation.Nullable;
 import com.particlesdevs.photoncamera.circularbarlib.api.ManualModeConsole;
 
 public class GLPreview extends GLSurfaceView {
@@ -117,6 +119,9 @@ public class GLPreview extends GLSurfaceView {
         // background, or the view was resized off the window); the old
         // SurfaceTexture can no longer receive frames.
         surfaceAlive = false;
+        if (mRenderer != null) {
+            queueEvent(() -> mRenderer.releaseSecondaryEglSurfaceOnGlThread());
+        }
         super.surfaceDestroyed(holder);
     }
 
@@ -237,6 +242,30 @@ public class GLPreview extends GLSurfaceView {
     public void setRoundCorners(boolean enabled) {
         if (mRenderer != null) {
             mRenderer.setRoundCorners(enabled);
+        }
+    }
+
+    public void setSecondaryPreviewSurface(@Nullable Surface surface, int width, int height) {
+        if (mRenderer != null) {
+            mRenderer.setSecondaryPreviewSurface(surface, width, height);
+        }
+    }
+
+    public void clearSecondaryPreviewSurfaceSync() {
+        if (mRenderer != null) {
+            mRenderer.clearSecondaryPreviewSurfaceSync();
+        }
+    }
+
+    public void setSecondaryMirror(boolean mirror) {
+        if (mRenderer != null) {
+            mRenderer.setSecondaryMirror(mirror);
+        }
+    }
+
+    public void setSecondaryCenterCrop(boolean centerCrop) {
+        if (mRenderer != null) {
+            mRenderer.setSecondaryCenterCrop(centerCrop);
         }
     }
 }
